@@ -3,15 +3,15 @@ OpenAI Embedding Service
 """
 from openai import OpenAI
 from typing import List
-import config
+from config import settings
 
 
 class EmbeddingService:
     """Service for generating embeddings using OpenAI"""
     
     def __init__(self):
-        self.client = OpenAI(api_key=config.OPENAI_API_KEY)
-        self.model = config.EMBEDDING_MODEL
+        self.client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.model = settings.OPENAI_EMBEDDING_MODEL
     
     def get_embedding(self, text: str) -> List[float]:
         """Generate embedding for a single text"""
@@ -36,6 +36,15 @@ class EmbeddingService:
         # Sort by index to maintain order
         embeddings = [item.embedding for item in sorted(response.data, key=lambda x: x.index)]
         return embeddings
+    
+    # Aliases for compatibility with vector_store.py
+    def embed_query(self, text: str) -> List[float]:
+        """Alias for get_embedding"""
+        return self.get_embedding(text)
+    
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        """Alias for get_embeddings"""
+        return self.get_embeddings(texts)
 
 
 # Singleton instance

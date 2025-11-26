@@ -3,10 +3,8 @@ FastAPI Backend for RAG Chatbot
 """
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from typing import List, Optional
-import json
+from typing import List, Optional, Dict, Any
 from io import BytesIO
 
 from pdf_processor import pdf_processor
@@ -23,7 +21,7 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify your frontend URL
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -56,14 +54,8 @@ class UploadResponse(BaseModel):
 
 class StatsResponse(BaseModel):
     total_vectors: int
-    namespaces: dict
-
-
-# Health check endpoint
-@app.get("/health")
-async def health_check():
-    return {"status": "healthy", "service": "RAG Chatbot API"}
-
+    index_fullness: float
+    dimension: int
 
 # Chat endpoint
 @app.post("/chat", response_model=ChatResponse)
@@ -88,38 +80,6 @@ async def chat(request: ChatRequest):
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-
-# Streaming chat endpoint
-@app.post("/chat/stream")
-async def chat_stream(request: ChatRequest):
-    """
-    Send a question and receive a streaming response
-    """
-    async def generate():
-        try:
-            history = None
-            if request.chat_history:
-                history = [{"role": msg.role, "content": msg.content} for msg in request.chat_history]
-            
-            for chunk in rag_pipeline.query_stream(
-                question=request.question,
-                chat_history=history,
-                use_reranker=request.use_reranker
-            ):
-                yield f"data: {json.dumps(chunk)}\n\n"
-        
-        except Exception as e:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-    
-    return StreamingResponse(
-        generate(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-        }
-    )
 
 
 # PDF upload endpoint
@@ -162,11 +122,15 @@ async def upload_pdf(file: UploadFile = File(...)):
 @app.delete("/documents/{filename}")
 async def delete_document(filename: str):
     """
-    Delete all chunks associated with a document
+    Delete all chunks associated with a specific document
     """
     try:
-        vector_store.delete_by_source(filename)
-        return {"message": f"Document '{filename}' deleted successfully"}
+        deleted_count = vector_store.delete_by_source(filename)
+        return {
+            "message": f"Deleted document: {filename}",
+            "filename": filename,
+            "chunks_deleted": deleted_count
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -175,16 +139,27 @@ async def delete_document(filename: str):
 @app.get("/stats", response_model=StatsResponse)
 async def get_stats():
     """
-    Get vector store statistics
+    Get statistics about the vector store
     """
     try:
         stats = vector_store.get_stats()
-        return StatsResponse(**stats)
+        return StatsResponse(
+            total_vectors=stats.get("total_vectors", 0),
+            index_fullness=stats.get("index_fullness", 0.0),
+            dimension=stats.get("dimension", 1536)
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# Run with: uvicorn main:app --reload --port 8000
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+# List documents endpoint
+@app.get("/documents")
+async def list_documents():
+    """
+    List all unique document sources in the knowledge base
+    """
+    try:
+        sources = vector_store.list_sources()
+        return {"documents": sources}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

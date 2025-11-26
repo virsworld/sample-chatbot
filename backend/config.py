@@ -1,31 +1,37 @@
-"""
-Configuration settings for the RAG Chatbot
-"""
+"""Configuration settings for the RAG Chatbot."""
+
 import os
+from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
 
-# OpenAI Configuration
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "your-openai-api-key-here")
-EMBEDDING_MODEL = "text-embedding-3-small"  # Cost-effective, good performance
-GENERATION_MODEL = "gpt-3.5-turbo"  # Free tier friendly
 
-# Pinecone Configuration
-PINECONE_API_KEY = os.getenv("PINECONE_API_KEY", "your-pinecone-api-key-here")
-PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "rag-chatbot-index")
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+    
+    # OpenAI Configuration
+    OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_CHAT_MODEL: str = "gpt-3.5-turbo"
+    
+    # Pinecone Configuration
+    PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
+    PINECONE_INDEX_NAME: str = "test"
+    
+    # RAG Configuration
+    CHUNK_SIZE: int = 1000
+    CHUNK_OVERLAP: int = 200
+    TOP_K_RESULTS: int = 5
+    TOP_K_RETRIEVAL: int = 10
+    TOP_K_RERANK: int = 5
+    RERANKER_MODEL: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    
+    class Config:
+        env_file = ".env"
+        extra = "allow"
 
-# Embedding dimensions for text-embedding-3-small
-EMBEDDING_DIMENSION = 1536
 
-# Chunking Configuration
-CHUNK_SIZE = 500
-CHUNK_OVERLAP = 50
-
-# Retrieval Configuration
-TOP_K_RETRIEVAL = 10  # Number of chunks to retrieve
-TOP_K_RERANK = 5  # Number of chunks after reranking
-
-# Reranker model (free, runs locally)
-RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+# Singleton settings instance
+settings = Settings()

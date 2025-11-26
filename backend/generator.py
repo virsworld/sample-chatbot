@@ -2,16 +2,16 @@
 Generator Service - OpenAI GPT for response generation
 """
 from openai import OpenAI
-from typing import List, Dict, Any, Generator
-import config
+from typing import List, Dict, Any
+from config import settings
 
 
 class ResponseGenerator:
     """Service for generating responses using OpenAI GPT"""
     
     def __init__(self):
-        self.client = OpenAI(api_key=config.OPENAI_API_KEY)
-        self.model = config.GENERATION_MODEL
+        self.client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.model = settings.OPENAI_CHAT_MODEL
         
         # System prompt for general assistant
         self.system_prompt = """You are a helpful, knowledgeable assistant. Your role is to answer questions based on the provided context from the knowledge base.
@@ -33,10 +33,12 @@ Remember: You are a general-purpose assistant that can help with various topics 
         
         context_parts = []
         for i, doc in enumerate(documents, 1):
-            source = doc.get("metadata", {}).get("source", "Unknown")
+            # Source can be at top level or in metadata
+            source = doc.get("source") or doc.get("metadata", {}).get("source", "Unknown")
             text = doc.get("text", "")
             context_parts.append(f"[Document {i} - Source: {source}]\n{text}")
         
+        print(f"DEBUG: Formatting {len(documents)} documents for context")
         return "\n\n".join(context_parts)
     
     def generate(
@@ -86,50 +88,6 @@ Please provide a helpful response based on the context above. If the context doe
         )
         
         return response.choices[0].message.content
-    
-    def generate_stream(
-        self,
-        query: str,
-        documents: List[Dict[str, Any]],
-        chat_history: List[Dict[str, str]] = None
-    ) -> Generator[str, None, None]:
-        """
-        Generate a streaming response
-        
-        Yields:
-            Response chunks as they're generated
-        """
-        # Format context from documents
-        context = self._format_context(documents)
-        
-        # Build messages
-        messages = [{"role": "system", "content": self.system_prompt}]
-        
-        if chat_history:
-            for msg in chat_history[-6:]:
-                messages.append(msg)
-        
-        user_message = f"""Context from knowledge base:
-{context}
-
-User Question: {query}
-
-Please provide a helpful response based on the context above. If the context doesn't contain relevant information, let the user know."""
-        
-        messages.append({"role": "user", "content": user_message})
-        
-        # Generate streaming response
-        stream = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=0.7,
-            max_tokens=1000,
-            stream=True
-        )
-        
-        for chunk in stream:
-            if chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
 
 
 # Singleton instance

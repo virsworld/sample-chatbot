@@ -3,7 +3,7 @@ Reranker Service using Cross-Encoder
 """
 from sentence_transformers import CrossEncoder
 from typing import List, Dict, Any
-import config
+from config import settings
 
 
 class Reranker:
@@ -14,8 +14,8 @@ class Reranker:
     """
     
     def __init__(self):
-        print(f"Loading reranker model: {config.RERANKER_MODEL}")
-        self.model = CrossEncoder(config.RERANKER_MODEL, max_length=512)
+        print(f"Loading reranker model: {settings.RERANKER_MODEL}")
+        self.model = CrossEncoder(settings.RERANKER_MODEL, max_length=512)
         print("Reranker model loaded successfully")
     
     def rerank(
